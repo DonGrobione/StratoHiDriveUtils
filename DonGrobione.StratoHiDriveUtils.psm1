@@ -31,6 +31,7 @@ function Start-HiDrive {
 
 	.DESCRIPTION
 	Searches HiDrive.App.exe under %ProgramFiles%, %ProgramFiles(x86)%, and %LOCALAPPDATA% in the subfolder STRATO\HiDrive and starts the first match.
+	Starts HiDrive without the environment variable ELECTRON_RUN_AS_NODE, which shells hosted by VS Code or other Electron apps can pass on and which makes HiDrive exit right after start, and keeps the variable unchanged in the calling session.
 	Throws a terminating error with the ID HiDriveExecutableNotFound when the executable is not found in any of these paths.
 
 	.EXAMPLE
@@ -75,24 +76,44 @@ function Start-HiDrive {
 	}
 
 	if ($PSCmdlet.ShouldProcess($hiDrivePath, 'Start HiDrive application')) {
-		Start-Process -FilePath $hiDrivePath -ErrorAction Stop | Out-Null
+		# The HiDrive UI is an Electron app that runs as plain Node.js and makes HiDrive.App exit when it inherits ELECTRON_RUN_AS_NODE, for example from a VS Code extension host.
+		$electronRunAsNode = [System.Environment]::GetEnvironmentVariable('ELECTRON_RUN_AS_NODE', 'Process')
+		try {
+			[System.Environment]::SetEnvironmentVariable('ELECTRON_RUN_AS_NODE', $null, 'Process')
+			Start-Process -FilePath $hiDrivePath -ErrorAction Stop | Out-Null
+		}
+		finally {
+			[System.Environment]::SetEnvironmentVariable('ELECTRON_RUN_AS_NODE', $electronRunAsNode, 'Process')
+		}
 	}
+}
+
+# Returns the processes matching *HiDrive* in the session of the current process, which excludes services such as HiDriveUpdateService in session 0 and the processes of other signed-in users.
+function Get-HiDriveSessionProcess {
+	[CmdletBinding()]
+	[OutputType([System.Diagnostics.Process])]
+	param()
+
+	$currentSessionId = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
+	Get-Process -Name '*HiDrive*' -ErrorAction SilentlyContinue |
+		Where-Object { $_.SessionId -eq $currentSessionId }
 }
 
 function Stop-HiDrive {
 	<#
 	.SYNOPSIS
-	Stops all running STRATO HiDrive processes.
+	Stops the STRATO HiDrive processes of the current user session.
 
 	.DESCRIPTION
-	Sends a graceful close request to every process whose name matches *HiDrive* and has a main window, waits briefly, and then force-stops the remaining matching processes.
-	Returns without error when no HiDrive process is running.
+	Sends a graceful close request to every process in the current session whose name matches *HiDrive* and has a main window, waits briefly, and then force-stops the remaining matching processes of the current session.
+	Processes in other sessions are left running, including services such as HiDriveUpdateService in session 0, which do not hold files of the sync folder, and the HiDrive processes of other signed-in users.
+	Returns without error when no HiDrive process is running in the current session.
 	Writes a non-terminating error with the ID HiDriveProcessStopFailed for each process that cannot be force-stopped and continues with the remaining processes.
 
 	.EXAMPLE
 	Stop-HiDrive
 
-	Stops the HiDrive desktop application and its sync process.
+	Stops the HiDrive desktop application and its sync process in the current session and leaves HiDriveUpdateService running.
 
 	.EXAMPLE
 	Stop-HiDrive -ErrorAction Stop
@@ -112,7 +133,7 @@ function Stop-HiDrive {
 	[OutputType([void])]
 	param()
 
-	$processes = Get-Process -Name '*HiDrive*' -ErrorAction SilentlyContinue
+	$processes = Get-HiDriveSessionProcess
 	if (-not $processes) {
 		return
 	}
@@ -128,7 +149,7 @@ function Stop-HiDrive {
 		Start-Sleep -Milliseconds 1500
 	}
 
-	$remainingProcesses = Get-Process -Name '*HiDrive*' -ErrorAction SilentlyContinue
+	$remainingProcesses = Get-HiDriveSessionProcess
 	if (-not $remainingProcesses) {
 		return
 	}

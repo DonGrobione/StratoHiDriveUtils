@@ -4,6 +4,13 @@ All notable changes to DonGrobione.StratoHiDriveUtils are documented in this fil
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 Each version is published as the GitHub release `v<version>` on the [Releases page](https://github.com/DonGrobione/StratoHiDriveUtils/releases).
 
+## [3.1.1] - 2026-10-09
+
+### Fixed
+
+- `Stop-HiDrive` stops only HiDrive processes in the current user session, so it no longer tries to stop the `HiDriveUpdateService` service in session 0, which does not hold files of the sync folder, or the HiDrive processes of other signed-in users.
+- `Start-HiDrive` starts HiDrive without the environment variable `ELECTRON_RUN_AS_NODE`, which shells hosted by VS Code or other Electron apps pass on and which made the Electron-based HiDrive UI fail so that HiDrive exited right after start.
+
 ## [3.1.0] - 2026-09-26
 
 ### Added
@@ -101,6 +108,7 @@ Each version is published as the GitHub release `v<version>` on the [Releases pa
 
 - Initial release with `Start-HiDrive`, `Stop-HiDrive`, and `Get-HiDriveSyncRoot`.
 
+[3.1.1]: https://github.com/DonGrobione/StratoHiDriveUtils/releases/tag/v3.1.1
 [3.1.0]: https://github.com/DonGrobione/StratoHiDriveUtils/releases/tag/v3.1.0
 [3.0.0]: https://github.com/DonGrobione/StratoHiDriveUtils/releases/tag/v3.0.0
 [2.1.0]: https://github.com/DonGrobione/StratoHiDriveUtils/compare/v2.0.1...v3.0.0

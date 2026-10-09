@@ -245,7 +245,7 @@ Describe 'Start-HiDrive' {
 	BeforeAll {
 		Import-Module -Name $script:manifestPath -Force
 		$script:originalEnvironment = @{}
-		foreach ($variableName in 'ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA') {
+		foreach ($variableName in 'ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA', 'ELECTRON_RUN_AS_NODE') {
 			$script:originalEnvironment[$variableName] = [Environment]::GetEnvironmentVariable($variableName, 'Process')
 		}
 	}
@@ -276,6 +276,24 @@ Describe 'Start-HiDrive' {
 		Should -Invoke -CommandName Start-Process -ModuleName $script:moduleName -Times 1 -Exactly -ParameterFilter { $FilePath -eq $executable }
 	}
 
+	It 'starts HiDrive without ELECTRON_RUN_AS_NODE and restores the variable afterwards' {
+		New-Item -ItemType File -Path (Join-Path $env:ProgramFiles 'STRATO\HiDrive\HiDrive.App.exe') -Force | Out-Null
+		[Environment]::SetEnvironmentVariable('ELECTRON_RUN_AS_NODE', '1', 'Process')
+		$script:electronRunAsNodeAtStart = 'not called'
+		Mock -CommandName Start-Process -ModuleName $script:moduleName -MockWith { $script:electronRunAsNodeAtStart = [Environment]::GetEnvironmentVariable('ELECTRON_RUN_AS_NODE', 'Process') }
+		Start-HiDrive
+		$script:electronRunAsNodeAtStart | Should -BeNullOrEmpty
+		[Environment]::GetEnvironmentVariable('ELECTRON_RUN_AS_NODE', 'Process') | Should -Be '1'
+	}
+
+	It 'restores ELECTRON_RUN_AS_NODE when the start fails' {
+		New-Item -ItemType File -Path (Join-Path $env:ProgramFiles 'STRATO\HiDrive\HiDrive.App.exe') -Force | Out-Null
+		[Environment]::SetEnvironmentVariable('ELECTRON_RUN_AS_NODE', '1', 'Process')
+		Mock -CommandName Start-Process -ModuleName $script:moduleName -MockWith { throw 'Start failed.' }
+		{ Start-HiDrive } | Should -Throw
+		[Environment]::GetEnvironmentVariable('ELECTRON_RUN_AS_NODE', 'Process') | Should -Be '1'
+	}
+
 	It 'does not start anything with -WhatIf' {
 		New-Item -ItemType File -Path (Join-Path $env:ProgramFiles 'STRATO\HiDrive\HiDrive.App.exe') -Force | Out-Null
 		Start-HiDrive -WhatIf
@@ -286,6 +304,8 @@ Describe 'Start-HiDrive' {
 Describe 'Stop-HiDrive' {
 	BeforeAll {
 		Import-Module -Name $script:manifestPath -Force
+		$script:currentSessionId = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
+		$script:otherSessionId = $script:currentSessionId + 1
 	}
 
 	BeforeEach {
@@ -305,7 +325,7 @@ Describe 'Stop-HiDrive' {
 		Mock -CommandName Get-Process -ModuleName $script:moduleName -MockWith {
 			$script:getProcessCalls++
 			if ($script:getProcessCalls -eq 1) {
-				$process = [pscustomobject]@{ ProcessName = 'HiDrive.App'; Id = 101; MainWindowHandle = 1 }
+				$process = [pscustomobject]@{ ProcessName = 'HiDrive.App'; Id = 101; MainWindowHandle = 1; SessionId = $script:currentSessionId }
 				$process | Add-Member -MemberType ScriptMethod -Name CloseMainWindow -Value { $script:closeRequests++; $true }
 				$process
 			}
@@ -316,13 +336,28 @@ Describe 'Stop-HiDrive' {
 	}
 
 	It 'force-stops remaining processes' {
-		Mock -CommandName Get-Process -ModuleName $script:moduleName -MockWith { [pscustomobject]@{ ProcessName = 'HiDrive.Sync'; Id = 202; MainWindowHandle = 0 } }
+		Mock -CommandName Get-Process -ModuleName $script:moduleName -MockWith { [pscustomobject]@{ ProcessName = 'HiDrive.Sync'; Id = 202; MainWindowHandle = 0; SessionId = $script:currentSessionId } }
 		Stop-HiDrive
 		Should -Invoke -CommandName Stop-Process -ModuleName $script:moduleName -Times 1 -Exactly -ParameterFilter { $Id -eq 202 -and $Force }
 	}
 
+	It 'leaves HiDriveUpdateService and processes of other sessions running' {
+		$script:closeRequests = 0
+		Mock -CommandName Get-Process -ModuleName $script:moduleName -MockWith {
+			[pscustomobject]@{ ProcessName = 'HiDriveUpdateService'; Id = 401; MainWindowHandle = 0; SessionId = 0 }
+			$otherUserProcess = [pscustomobject]@{ ProcessName = 'HiDrive.App'; Id = 402; MainWindowHandle = 1; SessionId = $script:otherSessionId }
+			$otherUserProcess | Add-Member -MemberType ScriptMethod -Name CloseMainWindow -Value { $script:closeRequests++; $true }
+			$otherUserProcess
+			[pscustomobject]@{ ProcessName = 'HiDrive.Sync'; Id = 403; MainWindowHandle = 0; SessionId = $script:currentSessionId }
+		}
+		Stop-HiDrive
+		$script:closeRequests | Should -Be 0
+		Should -Invoke -CommandName Stop-Process -ModuleName $script:moduleName -Times 1 -Exactly
+		Should -Invoke -CommandName Stop-Process -ModuleName $script:moduleName -Times 1 -Exactly -ParameterFilter { $Id -eq 403 }
+	}
+
 	It 'writes the HiDriveProcessStopFailed error for a process that cannot be stopped' {
-		Mock -CommandName Get-Process -ModuleName $script:moduleName -MockWith { [pscustomobject]@{ ProcessName = 'HiDrive.Sync'; Id = 303; MainWindowHandle = 0 } }
+		Mock -CommandName Get-Process -ModuleName $script:moduleName -MockWith { [pscustomobject]@{ ProcessName = 'HiDrive.Sync'; Id = 303; MainWindowHandle = 0; SessionId = $script:currentSessionId } }
 		Mock -CommandName Stop-Process -ModuleName $script:moduleName -MockWith { throw 'Access is denied.' }
 		Stop-HiDrive -ErrorAction SilentlyContinue -ErrorVariable stopErrors
 		# The ErrorVariable also collects the exception of the internally caught Stop-Process failure, which is not an ErrorRecord.

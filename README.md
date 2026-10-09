@@ -108,6 +108,7 @@ Start-HiDrive
 ```
 
 `Start-HiDrive` checks common install paths and starts `HiDrive.App.exe`.
+It starts HiDrive without the environment variable `ELECTRON_RUN_AS_NODE`, which shells hosted by VS Code or other Electron apps can set and which makes HiDrive exit right after start, and leaves the variable unchanged in your session.
 If no executable is found, the function throws a terminating error with the ID `HiDriveExecutableNotFound`.
 
 ### 2) Stop HiDrive
@@ -117,9 +118,10 @@ Import-Module DonGrobione.StratoHiDriveUtils -Force
 Stop-HiDrive
 ```
 
-`Stop-HiDrive` stops all processes whose name matches `*HiDrive*`.
+`Stop-HiDrive` stops the processes in the current user session whose name matches `*HiDrive*`.
+Processes in other sessions keep running, including the `HiDriveUpdateService` service in session 0, which does not hold files of the sync folder, and the HiDrive processes of other signed-in users.
 The function first sends a graceful close request and then force-stops remaining matching processes.
-If no process is running, it exits without error.
+If no process is running in the current session, it exits without error.
 If a remaining process cannot be force-stopped, the function writes a non-terminating error with the ID `HiDriveProcessStopFailed` for that process and continues with the others.
 In practice, `HiDrive.App` and `HiDrive.Sync` are both terminated reliably.
 
@@ -214,7 +216,7 @@ It extracts entries matching:
 ## Versioning
 
 - Module version source of truth: `DonGrobione.StratoHiDriveUtils.psd1` (`ModuleVersion`).
-- Current manifest version: `3.1.0`.
+- Current manifest version: `3.1.1`.
 - The module file `DonGrobione.StratoHiDriveUtils.psm1` does not duplicate module version metadata.
 - Versions follow Semantic Versioning: the major version increases for breaking changes such as renamed functions or a changed installation layout, the minor version for new features, and the patch version for fixes.
 - Every release ZIP contains the files listed in `FileList` of the manifest, including `Install-StratoHiDriveUtils.ps1`.

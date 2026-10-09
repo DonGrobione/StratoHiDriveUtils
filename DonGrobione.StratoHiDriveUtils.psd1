@@ -1,6 +1,6 @@
 @{
     RootModule = 'DonGrobione.StratoHiDriveUtils.psm1'
-    ModuleVersion = '3.1.0'
+    ModuleVersion = '3.1.1'
     GUID = '3f7a9868-f796-4d67-8f86-b77767531bb4'
     Author = 'DonGrobione'
     CompanyName = 'Independent'
@@ -34,7 +34,7 @@
             Tags = @('HiDrive', 'STRATO', 'CloudStorage', 'Sync', 'Windows', 'PSEdition_Desktop')
             ProjectUri = 'https://github.com/DonGrobione/StratoHiDriveUtils'
             LicenseUri = 'https://github.com/DonGrobione/StratoHiDriveUtils/blob/main/LICENSE'
-            ReleaseNotes = '3.1.0: Start-HiDrive and Update-HiDriveUtility report terminating errors with HiDrive error IDs through ThrowTerminatingError, the license file is named LICENSE, the manifest no longer contains a contact email address, and CHANGELOG.md is part of the release. Full history: https://github.com/DonGrobione/StratoHiDriveUtils/blob/main/CHANGELOG.md'
+            ReleaseNotes = '3.1.1: Stop-HiDrive stops only HiDrive processes in the current user session and leaves HiDriveUpdateService and the processes of other users running, and Start-HiDrive no longer fails when ELECTRON_RUN_AS_NODE is inherited from VS Code or another Electron host. Full history: https://github.com/DonGrobione/StratoHiDriveUtils/blob/main/CHANGELOG.md'
         }
     }
 }
