@@ -1,6 +1,6 @@
 @{
     RootModule = 'DonGrobione.StratoHiDriveUtils.psm1'
-    ModuleVersion = '3.1.1'
+    ModuleVersion = '3.1.2'
     GUID = '3f7a9868-f796-4d67-8f86-b77767531bb4'
     Author = 'DonGrobione'
     CompanyName = 'Independent'
@@ -34,7 +34,7 @@
             Tags = @('HiDrive', 'STRATO', 'CloudStorage', 'Sync', 'Windows', 'PSEdition_Desktop')
             ProjectUri = 'https://github.com/DonGrobione/StratoHiDriveUtils'
             LicenseUri = 'https://github.com/DonGrobione/StratoHiDriveUtils/blob/main/LICENSE'
-            ReleaseNotes = '3.1.1: Stop-HiDrive stops only HiDrive processes in the current user session and leaves HiDriveUpdateService and the processes of other users running, and Start-HiDrive no longer fails when ELECTRON_RUN_AS_NODE is inherited from VS Code or another Electron host. Full history: https://github.com/DonGrobione/StratoHiDriveUtils/blob/main/CHANGELOG.md'
+            ReleaseNotes = '3.1.2: Stop-HiDrive no longer reports HiDriveProcessStopFailed for a HiDrive process that exits on its own between listing and force-stopping it. Full history: https://github.com/DonGrobione/StratoHiDriveUtils/blob/main/CHANGELOG.md'
         }
     }
 }

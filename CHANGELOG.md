@@ -4,6 +4,12 @@ All notable changes to DonGrobione.StratoHiDriveUtils are documented in this fil
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 Each version is published as the GitHub release `v<version>` on the [Releases page](https://github.com/DonGrobione/StratoHiDriveUtils/releases).
 
+## [3.1.2] - 2026-12-19
+
+### Fixed
+
+- `Stop-HiDrive` no longer writes the error `HiDriveProcessStopFailed` for a HiDrive process that exits on its own between listing and force-stopping it, for example the HiDrive UI closed by the main process, so callers using `-ErrorAction Stop` no longer fail although HiDrive was stopped.
+
 ## [3.1.1] - 2026-10-09
 
 ### Fixed

@@ -356,7 +356,16 @@ Describe 'Stop-HiDrive' {
 		Should -Invoke -CommandName Stop-Process -ModuleName $script:moduleName -Times 1 -Exactly -ParameterFilter { $Id -eq 403 }
 	}
 
+	It 'treats a process that exits before it is force-stopped as stopped' {
+		Mock -CommandName Get-Process -ModuleName $script:moduleName -MockWith { [pscustomobject]@{ ProcessName = 'HiDrive UI'; Id = 303; MainWindowHandle = 0; SessionId = $script:currentSessionId } }
+		Mock -CommandName Get-Process -ModuleName $script:moduleName -ParameterFilter { $null -ne $Id } -MockWith { }
+		Mock -CommandName Stop-Process -ModuleName $script:moduleName -MockWith { throw 'Cannot find a process with the process identifier 303.' }
+		{ Stop-HiDrive -ErrorAction Stop } | Should -Not -Throw
+		Should -Invoke -CommandName Stop-Process -ModuleName $script:moduleName -Times 1 -Exactly -ParameterFilter { $Id -eq 303 }
+	}
+
 	It 'writes the HiDriveProcessStopFailed error for a process that cannot be stopped' {
+		# The unfiltered Get-Process mock also answers the lookup by ID, so the process is still running after the failed stop.
 		Mock -CommandName Get-Process -ModuleName $script:moduleName -MockWith { [pscustomobject]@{ ProcessName = 'HiDrive.Sync'; Id = 303; MainWindowHandle = 0; SessionId = $script:currentSessionId } }
 		Mock -CommandName Stop-Process -ModuleName $script:moduleName -MockWith { throw 'Access is denied.' }
 		Stop-HiDrive -ErrorAction SilentlyContinue -ErrorVariable stopErrors

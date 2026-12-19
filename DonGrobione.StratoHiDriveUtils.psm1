@@ -108,7 +108,8 @@ function Stop-HiDrive {
 	Sends a graceful close request to every process in the current session whose name matches *HiDrive* and has a main window, waits briefly, and then force-stops the remaining matching processes of the current session.
 	Processes in other sessions are left running, including services such as HiDriveUpdateService in session 0, which do not hold files of the sync folder, and the HiDrive processes of other signed-in users.
 	Returns without error when no HiDrive process is running in the current session.
-	Writes a non-terminating error with the ID HiDriveProcessStopFailed for each process that cannot be force-stopped and continues with the remaining processes.
+	A process that exits on its own before it is force-stopped counts as stopped.
+	Writes a non-terminating error with the ID HiDriveProcessStopFailed for each process that cannot be force-stopped and is still running, and continues with the remaining processes.
 
 	.EXAMPLE
 	Stop-HiDrive
@@ -160,6 +161,11 @@ function Stop-HiDrive {
 				Stop-Process -Id $process.Id -Force -ErrorAction Stop
 			}
 			catch {
+				# A process can exit on its own between listing and stopping it, for example the HiDrive UI after the main process closed it, which already achieves the goal.
+				if (-not (Get-Process -Id $process.Id -ErrorAction SilentlyContinue)) {
+					Write-Verbose -Message "Process '$($process.ProcessName)' (PID $($process.Id)) exited before it was force-stopped."
+					continue
+				}
 				Write-Error -Message "Unable to force-stop process '$($process.ProcessName)' (PID $($process.Id)): $($_.Exception.Message)" -Exception $_.Exception -Category $_.CategoryInfo.Category -ErrorId 'HiDriveProcessStopFailed' -TargetObject $process
 			}
 		}
